@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request, jsonify
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 import subprocess
 import json
 import re
@@ -8,6 +10,14 @@ import os
 
 app = Flask(__name__)
 CORS(app)
+
+# Rate limiting to prevent abuse
+limiter = Limiter(
+    app=app,
+    key_func=get_remote_address,
+    default_limits=["100 per day", "10 per hour"],
+    storage_uri="memory://"
+)
 
 # Configuration
 MAX_SCAN_TIME = 300  # 5 minutes timeout
@@ -23,6 +33,7 @@ def health():
     return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()})
 
 @app.route('/api/scan', methods=['POST'])
+@limiter.limit("10 per hour")  # Max 10 scans per hour per IP
 def scan_image():
     """Scan a Docker image for vulnerabilities"""
     try:
